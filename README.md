@@ -1,64 +1,51 @@
 # Togglekit
 
-> A self-hosted feature flag system with a **Rust evaluation engine** and **TypeScript SDKs** for Node and Web.
+A TypeScript feature flag evaluator that tells you **which rule made the decision**. Try the same flag with two plans, then inspect the result before connecting a service or adding a React provider.
 
-Togglekit gives you a minimal, modern alternative to heavy SaaS feature flag platforms:
+## Run the evaluator
 
-- **Rust core engine** for fast, deterministic flag evaluation
-- **TypeScript SDKs** for Node and browser apps
-- **API service** for config storage & evaluation
-- **Dashboard** for managing flags, rollouts, and test contexts
+Use Node.js 20 or newer and pnpm 8.15.0. From the repository root, install and build the evaluator.
 
----
+```sh
+pnpm --filter @togglekit/flags-core-ts install --frozen-lockfile --ignore-scripts
+pnpm --filter @togglekit/flags-core-ts build
+```
 
-## Status
+Run this in the same directory.
 
-> ⚠️ Early work in progress – APIs and implementation details may change.
+```sh
+node <<'JS'
+const { Evaluator } = require('./packages/flags-core-ts/dist/index.js')
+const flags = new Evaluator({
+  export: {
+    key: 'export',
+    defaultValue: false,
+    rules: [{
+      conditions: [{ attribute: 'plan', operator: 'eq', value: 'pro' }],
+      value: true
+    }]
+  }
+})
+for (const plan of ['free', 'pro']) {
+  const result = flags.evalBool('export', { userId: 'demo', attributes: { plan } })
+  console.log(plan, result.value, result.reason)
+}
+JS
+```
 
-Planned components:
+You should see `free false default` followed by `pro true rule_match`. For percentage rollouts, give the evaluator a stable user ID and inspect [the bucketing function](packages/flags-core-ts/src/rollout.ts).
 
-- ✅ TypeScript core evaluator (M2)
-- ✅ Node SDK (M3)
-- ✅ Web SDK with React hooks (M3)
-- ⬜ Rust core engine
-- ⬜ Node N-API binding
-- ⬜ WASM engine for web
-- ⬜ API service & dashboard
-- ⬜ CLI
+## Choose an entry point
 
----
+| Component | What you can inspect |
+| --- | --- |
+| [TypeScript core](packages/flags-core-ts/src/evaluator.ts) | Boolean and variant evaluation, targeting, rule ordering and reasons |
+| [Node client](packages/flags-client-node/) | Fetching configuration and evaluating flags in a service |
+| [Web client](packages/flags-client-web/) | Browser integration and [React hooks](packages/flags-client-web/src/react.tsx) |
+| [API prototype](apps/api/src/) | Fastify routes for flags, configuration and evaluation, backed by SQLite |
 
-## Features (Planned)
+The dashboard and Rust engine are unfinished. The example above uses TypeScript only. For a useful first change, add a targeting case to the [evaluator tests](packages/flags-core-ts/test/evaluator.test.ts) and run `pnpm --filter @togglekit/flags-core-ts test`.
 
-- ✨ Boolean and variant flags
-- 🧠 Rule-based targeting (attributes like `country`, `plan`, `betaUser`, etc.)
-- 🎯 Percentage rollouts (per user, per flag)
-- 🧩 Segments & reusable rules (future)
-- ⏱ Fast, deterministic evaluation via Rust core
-- 🧪 “Test context” UI in dashboard to inspect results & reasons
-- 🌐 SDKs for Node and Web (Next.js/RN-friendly)
-- 🧱 Self-hosted: run locally or in your own cloud
+## License
 
----
-
-## Monorepo Structure
-
-```txt
-.
-├─ apps/
-│  ├─ api/                 # Flag service (Node/TS)
-│  └─ dashboard/           # Admin UI (Next.js)
-├─ packages/
-│  ├─ flags-core-ts/       # TypeScript evaluator (Phase 1), later wraps Rust
-│  ├─ flags-client-node/   # Node SDK
-│  └─ flags-client-web/    # Web SDK
-├─ crates/
-│  ├─ togglekit-core/     # Rust evaluation engine
-│  ├─ togglekit-node/     # Node N-API binding
-│  └─ togglekit-wasm/     # WASM build for browser
-├─ examples/
-│  ├─ node-api/            # Example Node integration
-│  └─ nextjs-app/          # Example Next.js app using flags
-└─ infra/
-   ├─ docker-compose.yml   # Local dev stack (API + DB + dashboard)
-   └─ db/                  # Migrations, seeds
+The original Togglekit code is available under the [MIT License](LICENSE). Third-party packages retain their own terms.
